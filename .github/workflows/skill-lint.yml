@@ -1,33 +1,28 @@
 name: skill-lint
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
   security-events: write
-  pull-requests: write
 
 jobs:
   skill-lint:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Install skill-validator
         run: |
-          mkdir -p tools
-          curl -sSL https://github.com/agent-ecosystem/skill-validator/releases/download/v1.5.6/skill-validator_1.5.6_linux_amd64.tar.gz \
-            | tar -xz -C tools
-          chmod +x tools/skill-validator
+          bash .github/workflows/validator-bootstrap.sh "$RUNNER_TEMP/skill-validator"
 
       - name: Run skill linter
         id: lint
         run: |
           set +e
-          ./tools/skill-validator validate structure -o json skills > skill-lint-results.json
+          "$RUNNER_TEMP/skill-validator/skill-validator" validate structure -o json skills > skill-lint-results.json
           status=$?
           echo "validator_exit_code=$status" >> "$GITHUB_OUTPUT"
           if [ "$status" -ne 0 ] && [ "$status" -ne 1 ] && [ "$status" -ne 2 ]; then
@@ -173,12 +168,12 @@ jobs:
 
       - name: Upload SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
         with:
           sarif_file: results.sarif
           category: skill-spec
 
-      - name: Fail on lint errors
+      - name: Fail on errors and new warnings
         if: always()
         run: |
           python3 - <<'PY'
@@ -188,12 +183,17 @@ jobs:
           with open("results.sarif") as handle:
               data = json.load(handle)
 
-          errors = sum(
-              1
-              for run in data.get("runs", [])
-              for result in run.get("results", [])
-              if result.get("level") == "error"
-          )
+          # Base da ridurre: one existing token-budget warning, exact file/message.
+          # It does not exempt other warnings, other files or a larger token count.
+          baseline = ("skills/authoring-dataverse-plugin-scenarios/SKILL.md",
+                      "SKILL.md body is 5638 tokens (spec recommends < 5000)")
+          errors = 0
+          for run in data["runs"]:
+              for result in run.get("results", []):
+                  level = result["level"]
+                  location = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+                  known = (location, result["message"]["text"]) == baseline
+                  errors += level == "error" or level == "warning" and not known
 
           if errors > 0:
               print(f"::error::skill-lint: {errors} violation(s) found")
