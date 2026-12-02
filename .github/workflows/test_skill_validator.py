@@ -58,3 +58,24 @@ def test_repository_manifests_are_consistent():
     assert plugin["name"] == "xrmghost"
     assert plugin["version"]
     assert any(item["name"] == plugin["name"] for item in market["plugins"])
+
+
+@pytest.mark.parametrize("mode", ["valid", "error", "warning"])
+def test_actual_lint_gate_and_sarif(tmp_path, mode):
+    root = Path(__file__).resolve().parents[2]
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    frontmatter = VALID if mode != "error" else 'name: contract-fixture\ndescription: ""'
+    body = "# Fixture\n\n" + ("instruction " * 7000 if mode == "warning" else "Local instructions.")
+    validate(skills, frontmatter, body)
+    result = subprocess.run(
+        [os.sys.executable, "-I", "-W", "error", str(root / ".github/workflows/skill_lint.py")],
+        cwd=tmp_path, capture_output=True, text=True, timeout=15, check=False,
+    )
+    assert result.returncode == (0 if mode == "valid" else 1), result.stderr
+    sarif = json.loads((tmp_path / "results.sarif").read_text())
+    assert sarif["version"] == "2.1.0"
+    findings = sarif["runs"][0]["results"]
+    assert bool(findings) == (mode != "valid")
+    if mode != "valid":
+        assert findings[0]["level"] == mode
