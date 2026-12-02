@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Gate-only attestation probe: no change to wrapper or executed test cases.
 destination="$1"
 mkdir -p "$destination"
 curl --fail --silent --show-error --location \
