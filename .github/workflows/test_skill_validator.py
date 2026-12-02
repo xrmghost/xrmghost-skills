@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import warnings
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ VALID = 'name: contract-fixture\ndescription: "Use when validating a local contr
 
 
 def test_valid_skill(tmp_path):
+    warnings.warn("R2-L10 intentional new warning", UserWarning)
     code, report = validate(tmp_path, VALID)
     assert code == 0
     assert report["errors"] == report["warnings"] == 0
