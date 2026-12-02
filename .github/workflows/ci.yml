@@ -14,7 +14,7 @@ jobs:
       test-command: >-
         bash .github/workflows/validator-bootstrap.sh "$RUNNER_TEMP/skill-validator" &&
         VALIDATOR="$RUNNER_TEMP/skill-validator/skill-validator"
-        python -I -W error -m pytest -W error .github/workflows/test_skill_validator.py --junitxml=junit.xml
+        python -I -B -W error -m pytest -W error .github/workflows/test_skill_validator.py --junitxml=junit.xml
       tests: real
       warnings-as-errors: true
       fail-on-cancelled: true
