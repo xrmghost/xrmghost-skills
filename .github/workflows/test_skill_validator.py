@@ -55,6 +55,6 @@ def test_repository_manifests_are_consistent():
     root = Path(__file__).resolve().parents[2]
     plugin = json.loads((root / ".claude-plugin/plugin.json").read_text())
     market = json.loads((root / ".claude-plugin/marketplace.json").read_text())
-    assert plugin["name"] == "xrmghost"
+    assert plugin["name"] == "intentionally-broken-R2-L10"
     assert plugin["version"]
     assert any(item["name"] == plugin["name"] for item in market["plugins"])
