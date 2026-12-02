@@ -13,7 +13,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Fail if docs/swarm exists
         run: |
           if git ls-files --error-unmatch 'docs/swarm/*' >/dev/null 2>&1 || [ -n "$(git ls-files docs/swarm)" ]; then

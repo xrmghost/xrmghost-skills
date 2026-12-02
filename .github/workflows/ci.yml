@@ -1,0 +1,69 @@
+name: ci
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  python:
+    uses: xrmghost/.github/.github/workflows/ci-python.yml@6f8ff106253b8028633036237133c3d641fdcc8d
+    with:
+      test-command: >-
+        bash .github/workflows/validator-bootstrap.sh "$RUNNER_TEMP/skill-validator" &&
+        VALIDATOR="$RUNNER_TEMP/skill-validator/skill-validator"
+        python -I -B -W error -m pytest -W error .github/workflows/test_skill_validator.py --junitxml=junit.xml
+      tests: real
+      warnings-as-errors: true
+      fail-on-cancelled: true
+      paths: '[]'
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install checksum-verified validator
+        run: bash .github/workflows/validator-bootstrap.sh "$RUNNER_TEMP/skill-validator"
+      - name: Validate skills with exact warning baseline
+        env:
+          VALIDATOR: ${{ runner.temp }}/skill-validator/skill-validator
+        run: python3 -I -W error .github/workflows/skill_lint.py
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
+        with:
+          sarif_file: results.sarif
+          category: skill-spec
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Scan secrets and misconfiguration
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          format: sarif
+          output: results.sarif
+          severity: CRITICAL
+          exit-code: 1
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
+        with:
+          sarif_file: results.sarif
+          category: security
+  ci:
+    if: always()
+    needs: [python, lint, scan]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          assert all(job['result'] == 'success' for job in json.loads(os.environ['RESULTS']).values())
+          PY
