@@ -1,0 +1,14 @@
+# Dependabot (XG-ADR-099; P3 v4 §10.2). Version updates go to the development
+# branch; security updates always target the default branch (GitHub behavior).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      patch-minor:
+        update-types: [patch, minor]
