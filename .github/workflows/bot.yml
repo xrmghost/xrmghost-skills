@@ -1,0 +1,38 @@
+# Bot merges (XG-ADR-099; P3 v4 §9.3). Inert until the org variable
+# BOT_MERGE_APP_ID and secret BOT_MERGE_APP_KEY are available to this repository.
+name: bot
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+  security-events: read
+jobs:
+  bot-merge:
+    if: >-
+      vars.BOT_MERGE_APP_ID != '' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+       startsWith(github.event.workflow_run.head_branch, 'bot/'))
+    uses: xrmghost/.github/.github/workflows/bot-merge.yml@3e62b1b3208dc54771b09dfc8675abc188e60eec
+    with:
+      run-id: ${{ github.event.workflow_run.id }}
+      development: dev
+      production: main
+    secrets:
+      BOT_MERGE_APP_KEY: ${{ secrets.BOT_MERGE_APP_KEY }}
+
+  merge-back:
+    if: >-
+      vars.BOT_MERGE_APP_ID != '' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    uses: xrmghost/.github/.github/workflows/merge-back.yml@3e62b1b3208dc54771b09dfc8675abc188e60eec
+    with:
+      run-id: ${{ github.event.workflow_run.id }}
+    secrets:
+      BOT_MERGE_APP_KEY: ${{ secrets.BOT_MERGE_APP_KEY }}
